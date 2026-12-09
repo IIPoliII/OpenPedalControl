@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 - 2026-12-09
+
+- New History button under each pedal's live bars. It opens a window with graphs of the last 5, 15, 30 or 60 minutes: the pedal input with its deadzones, and what the game receives with the settings shown now.
+- The history checks the bottom deadzone, the top deadzone and the brake max force against how you actually drove, says whether each looks right, is too small or is larger than needed, and suggests a value to apply in one click.
+- Recording runs whenever OpenPedalControl is open, also minimized or in the notification area, and is kept in memory only: about 150 KB per sensor for an hour, never written to disk. It costs a few comparisons per USB report, so it is safe to leave running while racing.
+- The main window no longer updates its live readout while minimized.
+
 ## 0.5.0 - 2026-11-16
 
 - The installer is now the only download; the portable exe is discontinued. A portable copy updating from inside the app opens the setup wizard instead.

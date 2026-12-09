@@ -47,6 +47,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _updateBusy;
     private (string HidPath, DeviceProfile Profile)? _carryOver;
 
+    // Driving history of the open device, and of a few devices opened before (kept while the app runs).
+    private const int KeptHistories = 3;
+    private readonly List<(string Key, InputHistory History)> _histories = new List<(string, InputHistory)>();
+    private InputHistory? _history;
+
     /// <summary>
     /// Asks the window what to do with unsaved edits before another device is opened or the device is reloaded.
     /// Returns false to stay on the current device. Without a handler, edits are kept only when nothing is unsaved.
@@ -212,6 +217,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string Version { get; } = ReadVersion();
 
     public HidDeviceReader? Reader => _reader;
+
+    /// <summary>Recent readings of the open device's axes, for the history window.</summary>
+    public InputHistory? History => _history;
     public bool HasDevice => _reader != null && _profile != null;
 
     /// <summary>Some setting is not saved yet.</summary>
@@ -344,6 +352,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _reader = reader;
         _controller = entry.Controller;
+        StartHistory(reader);
 
         DeviceProfile? saved;
         if (reader.IsOnboard)
@@ -485,8 +494,43 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private static AxisCalibration DefaultCalibration(HidAxis axis) =>
         new AxisCalibration(axis.LogicalMin, (int)Math.Floor((axis.LogicalMin + axis.LogicalMax + 1) / 2.0), axis.LogicalMax);
 
+    /// <summary>
+    /// Records every input report of the device in memory. Runs on the reader's thread, also while the window is
+    /// hidden, and costs a few comparisons per report.
+    /// </summary>
+    private void StartHistory(HidDeviceReader reader)
+    {
+        string key = InputHistory.KeyOf(reader);
+        int index = _histories.FindIndex(h => h.Key == key);
+        InputHistory history;
+        if (index >= 0)
+        {
+            history = _histories[index].History;
+            _histories.RemoveAt(index);
+        }
+        else
+        {
+            history = new InputHistory(reader.Axes);
+        }
+        _histories.Add((key, history));
+        if (_histories.Count > KeptHistories) _histories.RemoveAt(0);
+
+        _history = history;
+        history.Resume(reader);
+        reader.ReportReceived += history.Record;
+    }
+
+    private void StopHistory()
+    {
+        if (_history == null) return;
+        if (_reader != null) _reader.ReportReceived -= _history.Record;
+        _history.Pause();
+        _history = null;
+    }
+
     private void CloseDevice()
     {
+        StopHistory();
         _reader?.Dispose();
         _reader = null;
         _controller = null;
@@ -503,6 +547,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         Raise(nameof(HasDevice));
         Raise(nameof(Reader));
+        Raise(nameof(History));
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }
 
@@ -706,6 +751,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        StopHistory();
         _reader?.Dispose();
         _reader = null;
 

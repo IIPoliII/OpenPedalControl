@@ -178,6 +178,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Raw" Style="{StaticResource Muted}" HorizontalAlignment="Center"/>
@@ -191,6 +192,18 @@
                                         Value="{Binding OutputLevel}" Fill="{Binding Accent}"
                                         ToolTip="Output calculated from the raw sensor reading with the settings shown."/>
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding OutputText}" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+
+                            <Button Grid.Row="3" Grid.ColumnSpan="2" Click="OnHistoryClick" Style="{StaticResource SecondaryButton}"
+                                    Height="28" Padding="0" Margin="0,10,0,0" FontSize="12"
+                                    AutomationProperties.Name="{Binding Name, StringFormat='{}{0} history'}"
+                                    ToolTip="History: the last hour of this pedal as graphs, to check deadzones and max force.">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M0.5,0.5 V11.5 H12.5 M2.5,9 L5.5,5 L8,7 L12,2" Stroke="{Binding Accent}" StrokeThickness="1.6"
+                                          StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="13" Height="12"
+                                          VerticalAlignment="Center" SnapsToDevicePixels="True"/>
+                                    <TextBlock Text="History" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </Grid>
                     </Grid>
                 </Grid>

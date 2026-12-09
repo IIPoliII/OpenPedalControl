@@ -14,6 +14,7 @@ including the original Heusinkveld Sim Pedals (`HE SIM PEDALS`) and Heusinkveld 
 - Windows calibration with a one-bend curve for original controller firmware.
 - Six-point curves and presets stored on controllers running the experimental OpenPedalControl pedal firmware.
 - Live raw sensor readings and a preview of the settings being edited.
+- A **History** per pedal: graphs of the last 5 to 60 minutes and advice on deadzones and brake max force.
 - GitHub update checks, verified downloads and an embedded changelog.
 - A USB firmware assistant under **Settings → Pedal firmware…**. Firmware is included, the original
   backup is found automatically, and the app shows when the installed version is already current.
@@ -70,6 +71,22 @@ and bind the physical controller in your sim.
 5. Bind the physical device in your sim. Restart the sim after changing its Windows calibration.
 
 Some sims also have their own calibration; run it again after changing these settings.
+
+### Checking your settings with the history
+
+While OpenPedalControl is open, also minimized or in the notification area, it records every pedal in memory.
+After a session, click **History** under a pedal's live bars. The window shows the last 5, 15, 30 or 60 minutes:
+
+- **Pedal input**: the travel, with the bottom deadzone and the top deadzone or brake max force shaded, and how long
+  the pedal spent at each level.
+- **Game output**: what the game receives with the settings shown now. Change a deadzone or curve in the main window
+  and the graph and advice follow immediately, on what you already drove.
+- **Advice**: whether the bottom deadzone covers the resting noise without wasting travel, whether a fully pressed
+  pedal reaches 100 %, and whether the brake reaches 100 % on hard stops without staying stuck there. **Use x %**
+  applies a suggestion in the main window; save there to keep it.
+
+The last hour is kept in memory only (about 150 KB per sensor), never written to disk, and cleared when the app exits.
+Recording costs a few comparisons per USB report, so it can run while racing.
 The legacy sensors do not report kilograms, so force is shown as raw values and percentages.
 This app is intended for pedals and levers, rather than self-centering steering axes.
 

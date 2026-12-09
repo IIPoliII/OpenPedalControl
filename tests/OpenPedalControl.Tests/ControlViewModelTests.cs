@@ -133,6 +133,53 @@ public class ControlViewModelTests
     }
 
     [Fact]
+    public void History_uses_the_same_output_as_the_live_readout()
+    {
+        var device = new FakeDevice();
+        ControlViewModel throttle = Get(device.CreateControls(), ControlKind.Throttle);
+        throttle.ApplyMeasurement(device["X"], 3000, 1000);
+        throttle.Midpoint = 30;
+
+        foreach (int raw in new[] { 3100, 2950, 2400, 1700, 1020, 900 })
+        {
+            device.Set("X", raw);
+            throttle.UpdateLive();
+            Assert.Equal(throttle.OutputLevel, throttle.OutputOf(raw), 6);
+        }
+
+        throttle.SetOutputMode(OutputMode.Onboard);
+        throttle.SelectedPreset = Curve.Presets.Single(p => p.Name == "S-curve");
+        device.Set("X", 2200);
+        throttle.UpdateLive();
+        Assert.Equal(throttle.OutputLevel, throttle.OutputOf(2200), 6);
+
+        // Input before deadzones, beyond the calibration on both sides.
+        Assert.Equal(0, throttle.InputShareOf(3000), 6);
+        Assert.Equal(0.5, throttle.InputShareOf(2000), 6);
+        Assert.Equal(1.1, throttle.InputShareOf(800), 6);
+        Assert.Equal(-0.05, throttle.InputShareOf(3100), 6);
+    }
+
+    [Fact]
+    public void Suggestions_from_the_history_stay_within_the_editor_limits()
+    {
+        var device = new FakeDevice();
+        List<ControlViewModel> controls = device.CreateControls();
+        ControlViewModel brake = Get(controls, ControlKind.Brake);
+        brake.ApplyTopValue(5);
+        Assert.Equal(brake.TopMinimum, brake.TopValue);
+        brake.ApplyTopValue(85);
+        Assert.Equal(85, brake.TopValue);
+        Assert.Equal(15, brake.Settings.TopDeadzone);
+
+        ControlViewModel clutch = Get(controls, ControlKind.Clutch);
+        clutch.ApplyBottomDeadzone(75);
+        Assert.Equal(50, clutch.BottomDeadzone);
+        clutch.ApplyBottomDeadzone(1);
+        Assert.Equal(1, clutch.BottomDeadzone);
+    }
+
+    [Fact]
     public void Applied_state_tracks_what_windows_has_stored()
     {
         var device = new FakeDevice();
