@@ -161,7 +161,7 @@ public sealed class ControlViewModel : ObservableObject
 
     // A load cell brake has no end stop, so its upper limit is expressed as a share of the calibrated force
     // ("Max force") rather than as a deadzone. Both map onto the same stored setting.
-    private bool UsesMaxForce => Kind == ControlKind.Brake;
+    public bool UsesMaxForce => Kind == ControlKind.Brake;
     public string TopLabel => UsesMaxForce ? "Max force" : "Top deadzone";
     public string TopToolTip => UsesMaxForce
         ? "Share of the calibrated press that gives 100 % braking. Lower it to reach full braking with less force."
@@ -344,19 +344,7 @@ public sealed class ControlViewModel : ObservableObject
 
         if (raw is int r && Axis is HidAxis a)
         {
-            double travel, output;
-            if (UsesCurvePoints)
-            {
-                travel = CalibrationMath.Travel(r, Settings.RawRest, Settings.RawFull, Settings.BottomDeadzone, Settings.TopDeadzone);
-                output = Curve.Evaluate(Settings.CurvePoints, travel);
-            }
-            else
-            {
-                double cooked = CalibrationMath.CookedOutput(r, _computed);
-                output = IsInverted ? 1 - cooked : cooked;
-                double span = Math.Max(1, _computed.Max - _computed.Min);
-                travel = IsInverted ? (_computed.Max - r) / span : (r - _computed.Min) / span;
-            }
+            double output = Evaluate(r, out double travel);
 
             RawLevel = (r - a.LogicalMin) / (double)Math.Max(1, a.LogicalMax - a.LogicalMin);
             OutputLevel = output;
@@ -372,6 +360,32 @@ public sealed class ControlViewModel : ObservableObject
             RawText = "–";
             OutputText = "–";
         }
+    }
+
+    /// <summary>What a game receives for a raw reading with the settings shown, 0..1 in pedal direction.</summary>
+    public double OutputOf(int raw) => Evaluate(raw, out _);
+
+    /// <summary>
+    /// Position of a raw reading within the calibrated travel, before deadzones: 0 released, 1 fully pressed.
+    /// Readings beyond the calibration fall outside 0..1.
+    /// </summary>
+    public double InputShareOf(double raw)
+    {
+        double travel = Settings.RawFull - Settings.RawRest;
+        return Math.Abs(travel) < 1 ? 0 : (raw - Settings.RawRest) / travel;
+    }
+
+    private double Evaluate(int raw, out double travel)
+    {
+        if (UsesCurvePoints)
+        {
+            travel = CalibrationMath.Travel(raw, Settings.RawRest, Settings.RawFull, Settings.BottomDeadzone, Settings.TopDeadzone);
+            return Curve.Evaluate(Settings.CurvePoints, travel);
+        }
+        double cooked = CalibrationMath.CookedOutput(raw, _computed);
+        double span = Math.Max(1, _computed.Max - _computed.Min);
+        travel = IsInverted ? (_computed.Max - raw) / span : (raw - _computed.Min) / span;
+        return IsInverted ? 1 - cooked : cooked;
     }
 
     // --- Changes coming from outside the card -------------------------------------------------------
@@ -402,6 +416,12 @@ public sealed class ControlViewModel : ObservableObject
     }
 
     public void Unassign() => SelectedAxis = AxisOptions[0];
+
+    /// <summary>Sets the bottom deadzone, kept within what its editor allows.</summary>
+    public void ApplyBottomDeadzone(double percent) => BottomDeadzone = CalibrationMath.Clamp(percent, 0, BottomMaximum);
+
+    /// <summary>Sets the top deadzone or, on the brake, the max force, kept within what its editor allows.</summary>
+    public void ApplyTopValue(double percent) => TopValue = CalibrationMath.Clamp(percent, TopMinimum, TopMaximum);
 
     public void ResetTuning()
     {

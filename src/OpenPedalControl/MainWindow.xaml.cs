@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel = new MainViewModel();
     private readonly DispatcherTimer _liveTimer;
     private readonly DispatcherTimer _deviceChangeTimer;
+    private readonly List<HistoryWindow> _historyWindows = new List<HistoryWindow>();
     private TrayIcon? _tray;
     private bool _exiting;
 
@@ -25,9 +27,11 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         _liveTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+        // Nothing on screen to update while minimized or in the notification area (for example while racing).
+        // The history keeps recording on the reader's thread either way.
         _liveTimer.Tick += (_, _) =>
         {
-            if (IsVisible) _viewModel.Tick();
+            if (IsVisible && WindowState != WindowState.Minimized) _viewModel.Tick();
         };
 
         // Plugging a device in produces a burst of notifications; wait for it to settle before re-scanning.
@@ -101,6 +105,23 @@ public partial class MainWindow : Window
         var wizard = new CalibrationWizard(reader, _viewModel.Controls.ToList()) { Owner = this };
         if (wizard.ShowDialog() == true && ReferenceEquals(reader, _viewModel.Reader))
             _viewModel.ApplyWizardResults(wizard.Results);
+    }
+
+    /// <summary>Opens the history of a pedal next to this window, or brings it forward when it is already open.</summary>
+    private void OnHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not ControlViewModel control) return;
+        HistoryWindow? open = _historyWindows.FirstOrDefault(w => w.ControlName == control.Name);
+        if (open != null)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var window = new HistoryWindow(_viewModel, control) { Owner = this };
+        window.Closed += (_, _) => _historyWindows.Remove(window);
+        _historyWindows.Add(window);
+        window.Show();
     }
 
     /// <summary>The "What's new" window; <paramref name="updatedFrom"/> highlights what changed since that version.</summary>
